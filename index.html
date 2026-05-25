@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>编辑权限-自动化素材库</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        /* 弹窗遮罩 */
+        .modal-mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        /* 弹窗容器 */
+        .modal-container {
+            width: 90%;
+            max-width: 1200px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        /* 弹窗头部 */
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .modal-header h2 {
+            font-size: 18px;
+            font-weight: 500;
+            color: #333;
+        }
+        .modal-header h2 span {
+            color: #409eff;
+        }
+        .modal-header .close-btn {
+            font-size: 24px;
+            color: #999;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .modal-header .close-btn:hover {
+            color: #333;
+        }
+        /* 权限类型选项卡 */
+        .permission-tabs {
+            padding: 16px 20px;
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid #eee;
+        }
+        .permission-tab {
+            padding: 8px 20px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            background: #fff;
+            color: #606266;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .permission-tab.active {
+            background: #409eff;
+            border-color: #409eff;
+            color: #fff;
+        }
+        .permission-tab:hover:not(.active) {
+            border-color: #c0c4cc;
+            color: #409eff;
+        }
+        /* 搜索框（多行批量） */
+        .search-box {
+            padding: 12px 20px;
+            display: flex;
+            gap: 0;
+        }
+        .search-box textarea {
+            flex: 1;
+            max-width: 500px;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-right: none;
+            border-radius: 4px 0 0 4px;
+            font-size: 14px;
+            outline: none;
+            resize: vertical;
+            min-height: 36px;
+            max-height: 120px;
+            line-height: 1.5;
+            transition: border-color 0.3s;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        .search-box textarea:focus {
+            border-color: #409eff;
+        }
+        .search-box textarea::placeholder {
+            color: #c0c4cc;
+        }
+        .search-btn {
+            padding: 8px 16px;
+            border: 1px solid #dcdfe6;
+            border-radius: 0 4px 4px 0;
+            background: #fff;
+            cursor: pointer;
+            color: #606266;
+            transition: all 0.3s;
+        }
+        .search-btn:hover {
+            background: #f5f7fa;
+            border-color: #c0c4cc;
+        }
+        /* 内容区：左右分栏 */
+        .content-wrapper {
+            display: flex;
+            padding: 0 20px 16px;
+            gap: 16px;
+            min-height: 400px;
+        }
+        /* 左侧面板 */
+        .left-panel {
+            flex: 1;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+        }
+        /* 部门/人员标签页 */
+        .panel-tabs {
+            display: flex;
+            border-bottom: 1px solid #dcdfe6;
+            padding: 0 12px;
+        }
+        .panel-tab {
+            padding: 8px 16px;
+            font-size: 14px;
+            color: #606266;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .panel-tab.active {
+            color: #409eff;
+            border-bottom-color: #409eff;
+            font-weight: 500;
+        }
+        /* 树形结构容器（部门） */
+        .tree-container {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+            display: none;
+        }
+        .tree-container.active {
+            display: block;
+        }
+        /* 树形样式（部门） */
+        .tree {
+            list-style: none;
+            font-size: 14px;
+        }
+        .tree li {
+            margin: 6px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+        .tree li > .tree-node {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        /* 展开/收起箭头 */
+        .tree-arrow {
+            width: 16px;
+            height: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .tree-arrow.collapsed {
+            transform: rotate(-90deg);
+        }
+        .tree-arrow.hidden {
+            visibility: hidden;
+        }
+        /* 复选框 */
+        .tree-checkbox {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #409eff;
+        }
+        .tree-label {
+            color: #333;
+            user-select: none;
+        }
+        /* 子树 */
+        .tree-children {
+            list-style: none;
+            margin-top: 6px;
+            padding-left: 20px;
+        }
+        .tree-children.collapsed {
+            display: none;
+        }
+        /* 人员列表容器 */
+        .user-list-container {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+            display: none;
+        }
+        .user-list-container.active {
+            display: block;
+        }
+        .user-list {
+            list-style: none;
+            font-size: 14px;
+        }
+        .user-list li {
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        /* 右侧面板 */
+        .right-panel {
+            flex: 1;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        /* 右上角提示文字 */
+        .tip-text {
+            position: absolute;
+            top: -25px;
+            right: 16px;
+            font-size: 14px;
+            color: #f56c6c;
+        }
+        .right-panel-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #dcdfe6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .right-panel-header .selected-count {
+            font-size: 14px;
+            color: #606266;
+            white-space: nowrap;
+        }
+        /* 【开始共享时间】文案固定在此处，不动！ */
+        .time-label-fixed {
+            font-size: 14px;
+            color: #606266;
+            white-space: nowrap;
+            display: none; /* 无选中项时隐藏 */
+        }
+        .time-label-fixed.show {
+            display: inline-block;
+        }
+        .clear-btn {
+            font-size: 14px;
+            color: #409eff;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .clear-btn:hover {
+            color: #66b1ff;
+        }
+        /* 已选列表 */
+        .selected-list {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+        }
+        /* 通用条目样式 */
+        .selected-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            font-size: 14px;
+            gap: 12px;
+        }
+        /* 部门条目样式（浅橙） */
+        .selected-item.dept {
+            background: #fef5e7;
+            color: #e6a23c;
+        }
+        /* 人员条目样式（浅灰） */
+        .selected-item.user {
+            background: #f5f7fa;
+            color: #606266;
+        }
+        .item-name {
+            flex: 1;
+            min-width: 120px;
+        }
+        /* 时间选择组件样式 */
+        .time-picker {
+            padding: 4px 8px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 12px;
+            outline: none;
+            width: 140px;
+        }
+        .time-picker:focus {
+            border-color: #409eff;
+        }
+        /* 向下应用时间按钮 */
+        .apply-down-btn {
+            font-size: 12px;
+            color: #409eff;
+            cursor: pointer;
+            white-space: nowrap;
+            user-select: none;
+        }
+        .apply-down-btn:hover {
+            color: #66b1ff;
+        }
+        .item-delete {
+            font-size: 18px;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .selected-item.dept .item-delete {
+            color: #e6a23c;
+        }
+        .selected-item.user .item-delete {
+            color: #909399;
+        }
+        .item-delete:hover {
+            color: #f56c6c !important;
+        }
+        /* 弹窗底部按钮 */
+        .modal-footer {
+            padding: 16px 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        .btn {
+            padding: 8px 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+        }
+        .btn-primary {
+            background: #409eff;
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: #66b1ff;
+        }
+        .btn-default {
+            background: #fff;
+            border: 1px solid #dcdfe6;
+            color: #606266;
+        }
+        .btn-default:hover {
+            border-color: #c0c4cc;
+            color: #409eff;
+        }
+        /* ===== 权限模板操作栏 ===== */
+        .template-bar {
+            margin: 0 20px 12px;
+            padding: 8px 12px;
+            background: #f0f7ff;
+            border: 1px solid #c6e2ff;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .template-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        .template-label {
+            font-size: 14px;
+            color: #606266;
+            white-space: nowrap;
+        }
+        .template-select {
+            padding: 4px 8px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 13px;
+            min-width: 140px;
+            outline: none;
+            background: #fff;
+        }
+        .template-select:focus {
+            border-color: #409eff;
+        }
+        .template-load-btn {
+            padding: 4px 12px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .template-load-btn:hover {
+            background: #66b1ff;
+        }
+        .template-manage-btn {
+            font-size: 16px;
+            color: #909399;
+            cursor: pointer;
+            user-select: none;
+            padding: 2px;
+        }
+        .template-manage-btn:hover {
+            color: #409eff;
+        }
+        .template-save-btn {
+            padding: 4px 12px;
+            background: #fff;
+            border: 1px solid #409eff;
+            color: #409eff;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .template-save-btn:hover {
+            background: #ecf5ff;
+        }
+        /* 权限模板管理下拉面板 */
+        .template-manage-panel {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            margin-top: 6px;
+            background: #fff;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+            z-index: 100;
+            min-width: 260px;
+            display: none;
+        }
+        .template-manage-panel .manage-header {
+            padding: 10px 12px;
+            font-size: 14px;
+            color: #303133;
+            border-bottom: 1px solid #eee;
+            font-weight: 500;
+        }
+        .template-manage-panel .manage-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .template-manage-panel .manage-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-bottom: 1px solid #f5f7fa;
+            font-size: 13px;
+            gap: 8px;
+        }
+        .template-manage-panel .manage-item:hover {
+            background: #f5f7fa;
+        }
+        .template-manage-panel .manage-item-name {
+            flex: 1;
+            min-width: 0;
+            color: #303133;
+        }
+        .template-manage-panel .manage-item-name input {
+            width: 100%;
+            padding: 2px 4px;
+            border: 1px solid #dcdfe6;
+            border-radius: 2px;
+            font-size: 13px;
+            outline: none;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        .template-manage-panel .manage-item-name input:focus {
+            border-color: #409eff;
+        }
+        .template-manage-panel .manage-item-actions {
+            display: flex;
+            gap: 8px;
+            white-space: nowrap;
+            font-size: 12px;
+        }
+        .template-manage-panel .manage-item-actions span {
+            cursor: pointer;
+            color: #606266;
+        }
+        .template-manage-panel .manage-item-actions span:hover {
+            color: #409eff;
+        }
+        .template-manage-panel .manage-item-actions .del-btn:hover {
+            color: #f56c6c;
+        }
+        .template-manage-panel .manage-empty {
+            padding: 16px;
+            text-align: center;
+            color: #c0c4cc;
+            font-size: 13px;
+        }
+        /* 保存权限模板对话 */
+        .save-dialog {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+        .save-dialog.show {
+            display: flex;
+        }
+        .save-dialog-body {
+            background: #fff;
+            border-radius: 8px;
+            padding: 24px;
+            width: 380px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        }
+        .save-dialog-body h3 {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 16px;
+            color: #303133;
+        }
+        .save-dialog-body .preview-items {
+            background: #f5f7fa;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        .save-dialog-body .preview-items .preview-dept {
+            color: #e6a23c;
+        }
+        .save-dialog-body .save-input {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 14px;
+            outline: none;
+            margin-bottom: 8px;
+        }
+        .save-dialog-body .save-input:focus {
+            border-color: #409eff;
+        }
+        .save-dialog-body .save-hint {
+            font-size: 12px;
+            color: #c0c4cc;
+            margin-bottom: 16px;
+        }
+        .save-dialog-body .save-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+        /* 加载确认对话 */
+        .confirm-dialog {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+        .confirm-dialog.show {
+            display: flex;
+        }
+        .confirm-dialog-body {
+            background: #fff;
+            border-radius: 8px;
+            padding: 24px;
+            width: 420px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            text-align: center;
+        }
+        .confirm-dialog-body .warn-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+        .confirm-dialog-body h3 {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: #303133;
+        }
+        .confirm-dialog-body .confirm-hint {
+            font-size: 13px;
+            color: #909399;
+            margin-bottom: 16px;
+        }
+        .confirm-diff {
+            display: flex;
+            gap: 16px;
+            background: #f5f7fa;
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            text-align: left;
+            font-size: 13px;
+        }
+        .confirm-diff > div {
+            flex: 1;
+        }
+        .confirm-diff .diff-label {
+            font-size: 11px;
+            color: #909399;
+            margin-bottom: 4px;
+        }
+        .confirm-diff .diff-old {
+            color: #c0c4cc;
+            text-decoration: line-through;
+        }
+        .confirm-diff .diff-new {
+            color: #303133;
+        }
+        .confirm-diff .diff-dept {
+            color: #e6a23c;
+        }
+        .confirm-dialog-body .confirm-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="modal-mask">
+        <div class="modal-container">
+            <!-- 头部 -->
+            <div class="modal-header">
+                <h2>编辑权限: <span>自动化素材库</span></h2>
+                <span class="close-btn">&times;</span>
+            </div>
+
+            <!-- 权限类型选项卡 -->
+            <div class="permission-tabs">
+                <span class="permission-tab">所有人可见</span>
+                <span class="permission-tab active">指定人可见</span>
+                <span class="permission-tab">仅自己可见</span>
+            </div>
+
+            <!-- 搜索框（多行批量） -->
+            <div class="search-box">
+                <textarea placeholder="请输入部门人员关键词，支持多行批量搜索（每行一个关键词）" id="search-input"></textarea>
+                <button class="search-btn" id="search-btn">🔍</button>
+            </div>
+
+            <!-- 权限模板操作栏 -->
+            <div class="template-bar">
+                <div class="template-bar-left">
+                    <span class="template-label">权限模板</span>
+                    <select class="template-select" id="template-select">
+                        <option value="">请选择权限模板</option>
+                    </select>
+                    <button class="template-load-btn" id="template-load-btn">加载</button>
+                    <span class="template-manage-btn" id="template-manage-btn" title="管理权限模板">&#9881;</span>
+                    <!-- 管理下拉面板 -->
+                    <div class="template-manage-panel" id="template-manage-panel">
+                        <div class="manage-header">管理权限模板</div>
+                        <div class="manage-list" id="manage-list"></div>
+                    </div>
+                </div>
+                <div class="template-bar-right">
+                    <button class="template-save-btn" id="template-save-btn">保存为权限模板</button>
+                </div>
+            </div>
+
+            <!-- 内容区 -->
+            <div class="content-wrapper">
+                <!-- 左侧面板 -->
+                <div class="left-panel">
+                    <div class="panel-tabs">
+                        <span class="panel-tab" data-target="dept-container">部门</span>
+                        <span class="panel-tab active" data-target="user-container">人员</span>
+                    </div>
+
+                    <!-- 部门树形容器 -->
+                    <div class="tree-container" id="dept-container">
+                        <ul class="tree">
+                            <!-- 全选 -->
+                            <li>
+                                <div class="tree-node">
+                                    <span class="tree-arrow hidden"></span>
+                                    <input type="checkbox" class="tree-checkbox dept-checkbox" id="dept-check-all">
+                                    <label for="dept-check-all" class="tree-label">全选</label>
+                                </div>
+                            </li>
+                            <!-- 公司 -->
+                            <li>
+                                <div class="tree-node">
+                                    <span class="tree-arrow" data-target="company-children">&dtrif;</span>
+                                    <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-company">
+                                    <label for="check-company" class="tree-label">NETSTORY PTE.LTD.</label>
+                                </div>
+                                <ul class="tree-children" id="company-children">
+                                    <!-- 投放部门 -->
+                                    <li>
+                                        <div class="tree-node">
+                                            <span class="tree-arrow" data-target="投放部门-children">&dtrif;</span>
+                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang">
+                                            <label for="check-toufang" class="tree-label">投放部门</label>
+                                        </div>
+                                        <ul class="tree-children" id="投放部门-children">
+                                            <!-- 海外投放一部 -->
+                                            <li>
+                                                <div class="tree-node">
+                                                    <span class="tree-arrow hidden"></span>
+                                                    <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang1">
+                                                    <label for="check-toufang1" class="tree-label">海外投放一部</label>
+                                                </div>
+                                            </li>
+                                            <!-- 海外投放二部 -->
+                                            <li>
+                                                <div class="tree-node">
+                                                    <span class="tree-arrow" data-target="toufang2-children">&dtrif;</span>
+                                                    <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang2" checked>
+                                                    <label for="check-toufang2" class="tree-label">海外投放二部</label>
+                                                </div>
+                                                <ul class="tree-children" id="toufang2-children">
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang2-1">
+                                                            <label for="check-toufang2-1" class="tree-label">海外投放二部一组</label>
+                                                        </div>
+                                                    </li>
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang2-2" checked>
+                                                            <label for="check-toufang2-2" class="tree-label">海外投放二部二组</label>
+                                                        </div>
+                                                    </li>
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang2-3">
+                                                            <label for="check-toufang2-3" class="tree-label">海外投放二部三组</label>
+                                                        </div>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                            <!-- 海外投放三部 -->
+                                            <li>
+                                                <div class="tree-node">
+                                                    <span class="tree-arrow" data-target="toufang3-children">&dtrif;</span>
+                                                    <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang3">
+                                                    <label for="check-toufang3" class="tree-label">海外投放三部</label>
+                                                </div>
+                                                <ul class="tree-children" id="toufang3-children">
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang3-1">
+                                                            <label for="check-toufang3-1" class="tree-label">海外投放三部一组</label>
+                                                        </div>
+                                                    </li>
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang3-2">
+                                                            <label for="check-toufang3-2" class="tree-label">海外投放三部二组</label>
+                                                        </div>
+                                                    </li>
+                                                    <li>
+                                                        <div class="tree-node">
+                                                            <span class="tree-arrow hidden"></span>
+                                                            <input type="checkbox" class="tree-checkbox dept-checkbox" id="check-toufang3-3">
+                                                            <label for="check-toufang3-3" class="tree-label">海外投放三部三组</label>
+                                                        </div>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- 人员列表容器 -->
+                    <div class="user-list-container active" id="user-container">
+                        <ul class="user-list">
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-check-all">
+                                <label for="user-check-all" class="tree-label">全选</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-luyi">
+                                <label for="user-luyi" class="tree-label">鹿宜</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-tiedan">
+                                <label for="user-tiedan" class="tree-label">铁蛋</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-yushu" checked>
+                                <label for="user-yushu" class="tree-label">玉树</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-huihui">
+                                <label for="user-huihui" class="tree-label">回回</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-qiuren">
+                                <label for="user-qiuren" class="tree-label">秋人</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-daoyan">
+                                <label for="user-daoyan" class="tree-label">道延</label>
+                            </li>
+                            <li>
+                                <input type="checkbox" class="tree-checkbox user-checkbox" id="user-xunyu">
+                                <label for="user-xunyu" class="tree-label">熏鱼</label>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 右侧面板 -->
+                <div class="right-panel">
+                    <!-- 右上角提示 -->
+                    <div class="tip-text">不设置时间则即刻共享</div>
+                    <div class="right-panel-header">
+                        <span class="selected-count">已选 1人员 1部门</span>
+                        <!-- ✅ 【开始共享时间】文案固定在此处，位置不变！ -->
+                        <span class="time-label-fixed" id="time-label">开始共享时间</span>
+                        <span class="clear-btn">清空</span>
+                    </div>
+                    <div class="selected-list" id="selected-list"></div>
+                </div>
+            </div>
+
+            <!-- 底部按钮 -->
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirm-btn">确定</button>
+                <button class="btn btn-default" id="cancel-btn">取消</button>
+            </div>
+        </div>
+
+        <!-- 保存权限模板对话 -->
+        <div class="save-dialog" id="save-dialog">
+            <div class="save-dialog-body">
+                <h3>保存分享权限模板</h3>
+                <div class="preview-items" id="save-preview"></div>
+                <input class="save-input" id="template-name-input" placeholder="请输入权限模板名称">
+                <div class="save-hint">权限模板仅保存人员/部门选择，不包含时间设置</div>
+                <div class="save-actions">
+                    <button class="btn btn-default" id="save-cancel-btn">取消</button>
+                    <button class="btn btn-primary" id="save-confirm-btn">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 加载权限模板替换确认 -->
+        <div class="confirm-dialog" id="confirm-dialog">
+            <div class="confirm-dialog-body">
+                <div class="warn-icon">&#9888;&#65039;</div>
+                <h3 id="confirm-title">确认加载权限模板？</h3>
+                <div class="confirm-hint" id="confirm-hint"></div>
+                <div class="confirm-diff">
+                    <div>
+                        <div class="diff-label">当前选中</div>
+                        <div id="confirm-old"></div>
+                    </div>
+                    <div>
+                        <div class="diff-label">权限模板内容</div>
+                        <div id="confirm-new"></div>
+                    </div>
+                </div>
+                <div class="confirm-actions">
+                    <button class="btn btn-default" id="confirm-cancel-btn">取消</button>
+                    <button class="btn btn-primary" id="confirm-ok-btn">确认替换</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 基础Tab切换 ==========
+        // 权限类型Tab
+        const permissionTabs = document.querySelectorAll('.permission-tab');
+        permissionTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                permissionTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+            });
+        });
+
+        // 部门/人员Tab切换
+        const panelTabs = document.querySelectorAll('.panel-tab');
+        const deptContainer = document.getElementById('dept-container');
+        const userContainer = document.getElementById('user-container');
+        panelTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                panelTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const target = tab.dataset.target;
+                deptContainer.classList.toggle('active', target === 'dept-container');
+                userContainer.classList.toggle('active', target === 'user-container');
+            });
+        });
+
+        // ========== 部门树形展开/收起 ==========
+        const treeArrows = document.querySelectorAll('.tree-arrow[data-target]');
+        treeArrows.forEach(arrow => {
+            arrow.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const targetId = arrow.dataset.target;
+                const targetChildren = document.getElementById(targetId);
+                arrow.classList.toggle('collapsed');
+                targetChildren.classList.toggle('collapsed');
+            });
+        });
+
+        // ========== 核心数据定义 ==========
+        const deptCheckboxes = document.querySelectorAll('.dept-checkbox');
+        const userCheckboxes = document.querySelectorAll('.user-checkbox');
+        const selectedList = document.getElementById('selected-list');
+        const selectedCount = document.querySelector('.selected-count');
+        const timeLabel = document.getElementById('time-label');
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        let selectedItems = []; 
+
+        // 默认时间值（仅日期）
+        const DEFAULT_DATE = '2026-04-10';
+
+        // ========== 工具函数 ==========
+        // 统计人员/部门数量
+        function updateSelectedCount() {
+            const userCount = selectedItems.filter(item => item.type === 'user').length;
+            const deptCount = selectedItems.filter(item => item.type === 'dept').length;
+            selectedCount.textContent = `已选 ${userCount}人员 ${deptCount}部门`;
+            timeLabel.classList.toggle('show', selectedItems.length > 0);
+        }
+
+        // 渲染已选列表：全部使用日期选择组件（精确到日）
+        function renderSelectedList() {
+            selectedList.innerHTML = '';
+            selectedItems.forEach((item, index) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = `selected-item ${item.type}`;
+                itemEl.dataset.index = index;
+                itemEl.dataset.id = item.id;
+
+                // 统一渲染日期选择器 type="date"，并增加"向下应用"按钮
+                itemEl.innerHTML = `
+                    <span class="item-name">${item.name}</span>
+                    <input type="date" class="time-picker" value="${item.shareTime || DEFAULT_DATE}">
+                    <span class="apply-down-btn" title="将此时间应用到下方所有条目">向下应用</span>
+                    <span class="item-delete">&times;</span>
+                `;
+                selectedList.appendChild(itemEl);
+
+                // 日期选择变更同步数据
+                const timePicker = itemEl.querySelector('.time-picker');
+                timePicker.addEventListener('change', () => {
+                    selectedItems[index].shareTime = timePicker.value;
+                });
+
+                // 向下应用按钮事件：将当前条目的时间应用到下方所有条目
+                itemEl.querySelector('.apply-down-btn').addEventListener('click', () => {
+                    const currentTime = selectedItems[index].shareTime || DEFAULT_DATE;
+                    for (let i = index + 1; i < selectedItems.length; i++) {
+                        selectedItems[i].shareTime = currentTime;
+                    }
+                    renderSelectedList();
+                });
+
+                // 删除按钮事件
+                itemEl.querySelector('.item-delete').addEventListener('click', () => {
+                    const checkbox = document.getElementById(item.id);
+                    if (checkbox) checkbox.checked = false;
+                    selectedItems = selectedItems.filter(i => i.id !== item.id);
+                    renderSelectedList();
+                    updateSelectedCount();
+                });
+            });
+            updateSelectedCount();
+        }
+
+        // ========== 部门选择逻辑 ==========
+        deptCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                const label = checkbox.nextElementSibling;
+                const itemName = label.textContent;
+                const itemId = checkbox.id;
+
+                if (checkbox.checked) {
+                    if (!selectedItems.some(i => i.id === itemId)) {
+                        selectedItems.push({
+                            id: itemId,
+                            name: itemName,
+                            type: 'dept',
+                            shareTime: DEFAULT_DATE
+                        });
+                    }
+                } else {
+                    selectedItems = selectedItems.filter(i => i.id !== itemId);
+                }
+                renderSelectedList();
+            });
+        });
+
+        // 部门全选逻辑
+        const deptAllCheck = document.getElementById('dept-check-all');
+        deptAllCheck.addEventListener('change', () => {
+            const isChecked = deptAllCheck.checked;
+            deptCheckboxes.forEach(cb => {
+                if (cb.id !== 'dept-check-all') {
+                    cb.checked = isChecked;
+                    const itemId = cb.id;
+                    const label = cb.nextElementSibling;
+                    const itemName = label.textContent;
+                    if (isChecked) {
+                        if (!selectedItems.some(i => i.id === itemId)) {
+                            selectedItems.push({
+                                id: itemId,
+                                name: itemName,
+                                type: 'dept',
+                                shareTime: DEFAULT_DATE
+                            });
+                        }
+                    } else {
+                        selectedItems = selectedItems.filter(i => i.id !== itemId);
+                    }
+                }
+            });
+            renderSelectedList();
+        });
+
+        // ========== 人员选择逻辑 ==========
+        userCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                const label = checkbox.nextElementSibling;
+                const itemName = label.textContent;
+                const itemId = checkbox.id;
+
+                if (checkbox.checked) {
+                    if (!selectedItems.some(i => i.id === itemId)) {
+                        selectedItems.push({
+                            id: itemId,
+                            name: itemName,
+                            type: 'user',
+                            shareTime: DEFAULT_DATE
+                        });
+                    }
+                } else {
+                    selectedItems = selectedItems.filter(i => i.id !== itemId);
+                }
+                renderSelectedList();
+            });
+        });
+
+        // 人员全选逻辑
+        const userAllCheck = document.getElementById('user-check-all');
+        userAllCheck.addEventListener('change', () => {
+            const isChecked = userAllCheck.checked;
+            userCheckboxes.forEach(cb => {
+                if (cb.id !== 'user-check-all') {
+                    cb.checked = isChecked;
+                    const itemId = cb.id;
+                    const label = cb.nextElementSibling;
+                    const itemName = label.textContent;
+                    if (isChecked) {
+                        if (!selectedItems.some(i => i.id === itemId)) {
+                            selectedItems.push({
+                                id: itemId,
+                                name: itemName,
+                                type: 'user',
+                                shareTime: DEFAULT_DATE
+                            });
+                        }
+                    } else {
+                        selectedItems = selectedItems.filter(i => i.id !== itemId);
+                    }
+                }
+            });
+            renderSelectedList();
+        });
+
+        // ========== 搜索功能（支持多行批量） ==========
+        function handleSearch() {
+            const rawText = document.getElementById('search-input').value.trim();
+            // 将多行关键词拆分为数组，过滤空行
+            const keywords = rawText.split('\n').map(k => k.trim().toLowerCase()).filter(k => k);
+
+            if (keywords.length === 0) {
+                // 无关键词时显示所有
+                document.querySelectorAll('.tree-label').forEach(label => {
+                    const parent = label.closest('.tree-node');
+                    if (parent) parent.style.display = 'flex';
+                });
+                document.querySelectorAll('.user-list .tree-label').forEach(label => {
+                    const parent = label.closest('li');
+                    parent.style.display = 'flex';
+                });
+                return;
+            }
+
+            // 部门树：匹配任一关键词则显示
+            document.querySelectorAll('#dept-container .tree-label').forEach(label => {
+                const parent = label.closest('.tree-node');
+                if (parent) {
+                    const isMatch = keywords.some(kw => label.textContent.toLowerCase().includes(kw));
+                    parent.style.display = isMatch ? 'flex' : 'none';
+                    // 匹配时展开父级容器，确保可见
+                    if (isMatch) {
+                        let childContainer = label.closest('.tree-children');
+                        while (childContainer) {
+                            childContainer.classList.remove('collapsed');
+                            // 同步展开箭头
+                            const arrow = childContainer.previousElementSibling?.querySelector('.tree-arrow[data-target]');
+                            if (arrow) arrow.classList.remove('collapsed');
+                            childContainer = childContainer.parentElement?.closest('.tree-children');
+                        }
+                    }
+                }
+            });
+
+            // 人员列表：匹配任一关键词则显示
+            document.querySelectorAll('.user-list .tree-label').forEach(label => {
+                const parent = label.closest('li');
+                const isMatch = keywords.some(kw => label.textContent.toLowerCase().includes(kw));
+                parent.style.display = isMatch ? 'flex' : 'none';
+            });
+        }
+        searchBtn.addEventListener('click', handleSearch);
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSearch();
+            }
+        });
+
+        // ========== 清空按钮 ==========
+        const clearBtn = document.querySelector('.clear-btn');
+        clearBtn.addEventListener('click', () => {
+            deptCheckboxes.forEach(cb => cb.checked = false);
+            userCheckboxes.forEach(cb => cb.checked = false);
+            selectedItems = [];
+            renderSelectedList();
+        });
+
+        // ========== 初始化默认选中 ==========
+        // 初始化部门
+        const initDeptId = 'check-toufang2-2';
+        const initDeptCheck = document.getElementById(initDeptId);
+        if (initDeptCheck) {
+            const label = initDeptCheck.nextElementSibling;
+            selectedItems.push({
+                id: initDeptId,
+                name: label.textContent,
+                type: 'dept',
+                shareTime: DEFAULT_DATE
+            });
+            document.getElementById('check-toufang2').checked = true;
+            document.getElementById('check-toufang').checked = true;
+            document.getElementById('check-company').checked = true;
+        }
+
+        // 初始化人员
+        const initUserId = 'user-yushu';
+        const initUserCheck = document.getElementById(initUserId);
+        if (initUserCheck) {
+            const label = initUserCheck.nextElementSibling;
+            selectedItems.push({
+                id: initUserId,
+                name: label.textContent,
+                type: 'user',
+                shareTime: DEFAULT_DATE
+            });
+        }
+
+        // 初始渲染
+        renderSelectedList();
+
+        // ========== 权限模板管理 ==========
+        const STORAGE_KEY = 'material_pool_templates';
+        let templates = [];
+
+        function loadTemplates() {
+            try {
+                templates = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch (e) {
+                templates = [];
+            }
+        }
+        function saveTemplates() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+        }
+
+        function refreshTemplateSelect() {
+            const select = document.getElementById('template-select');
+            const currentVal = select.value;
+            const hasTemplates = templates.length > 0;
+            select.innerHTML = (hasTemplates ? '<option value="">请选择权限模板</option>' : '<option value="">暂无权限模板</option>');
+            templates.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                select.appendChild(opt);
+            });
+            if (templates.some(t => t.id === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function refreshManagePanel() {
+            const list = document.getElementById('manage-list');
+            if (templates.length === 0) {
+                list.innerHTML = '<div class="manage-empty">暂无权限模板</div>';
+                return;
+            }
+            list.innerHTML = templates.map(t => {
+                return `<div class="manage-item" data-id="${t.id}">
+                    <span class="manage-item-name">
+                        <span class="name-text">${t.name}</span>
+                        <input type="text" class="name-input" value="${t.name}" style="display:none;">
+                    </span>
+                    <span class="manage-item-actions">
+                        <span class="edit-btn" data-action="edit">&#9998;</span>
+                        <span class="edit-btn" data-action="save" style="display:none;color:#67c23a;">&#10003;</span>
+                        <span class="del-btn" data-action="delete">&#128465;</span>
+                    </span>
+                </div>`;
+            }).join('');
+
+            // 删除
+            list.querySelectorAll('.del-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = btn.closest('.manage-item').dataset.id;
+                    templates = templates.filter(t => t.id !== id);
+                    saveTemplates();
+                    refreshTemplateSelect();
+                    refreshManagePanel();
+                });
+            });
+            // 编辑
+            list.querySelectorAll('.edit-btn[data-action="edit"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const item = btn.closest('.manage-item');
+                    item.querySelector('.name-text').style.display = 'none';
+                    const input = item.querySelector('.name-input');
+                    input.style.display = '';
+                    input.focus();
+                    input.select();
+                    btn.style.display = 'none';
+                    item.querySelector('.edit-btn[data-action="save"]').style.display = '';
+                });
+            });
+            // 保存重命名
+            list.querySelectorAll('.edit-btn[data-action="save"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const item = btn.closest('.manage-item');
+                    const id = item.dataset.id;
+                    const input = item.querySelector('.name-input');
+                    const t = templates.find(tm => tm.id === id);
+                    if (t && input.value.trim()) {
+                        t.name = input.value.trim();
+                        saveTemplates();
+                        refreshTemplateSelect();
+                        refreshManagePanel();
+                    }
+                });
+            });
+            // 回车保存
+            list.querySelectorAll('.name-input').forEach(input => {
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        const saveBtn = input.closest('.manage-item').querySelector('.edit-btn[data-action="save"]');
+                        saveBtn.click();
+                    }
+                });
+            });
+        }
+
+        // 从当前 selectedItems 生成权限模板 items（去除时间）
+        function extractTemplateItems() {
+            return selectedItems.map(i => ({ id: i.id, name: i.name, type: i.type }));
+        }
+
+        // ========== 保存权限模板 ==========
+        const saveDialog = document.getElementById('save-dialog');
+        const templateNameInput = document.getElementById('template-name-input');
+        const savePreview = document.getElementById('save-preview');
+        document.getElementById('template-save-btn').addEventListener('click', () => {
+            if (selectedItems.length === 0) {
+                alert('请先选择要保存的人员或部门');
+                return;
+            }
+            templateNameInput.value = '';
+            savePreview.innerHTML = selectedItems.map(i =>
+                `<div class="${i.type === 'dept' ? 'preview-dept' : ''}">${i.type === 'dept' ? '&#128193;' : '&#128100;'} ${i.name}</div>`
+            ).join('');
+            saveDialog.classList.add('show');
+            templateNameInput.focus();
+        });
+        document.getElementById('save-cancel-btn').addEventListener('click', () => saveDialog.classList.remove('show'));
+        document.getElementById('save-confirm-btn').addEventListener('click', () => {
+            const name = templateNameInput.value.trim();
+            if (!name) { alert('请输入权限模板名称'); return; }
+            if (templates.some(t => t.name === name)) {
+                if (!confirm(`权限模板"${name}"已存在，是否覆盖？`)) return;
+                templates = templates.filter(t => t.name !== name);
+            }
+            templates.push({
+                id: 'tpl_' + Date.now(),
+                name: name,
+                items: extractTemplateItems()
+            });
+            saveTemplates();
+            refreshTemplateSelect();
+            refreshManagePanel();
+            saveDialog.classList.remove('show');
+        });
+        // Enter快捷保存
+        templateNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('save-confirm-btn').click();
+        });
+
+        // ========== 管理面板显示/隐藏 ==========
+        const managePanel = document.getElementById('template-manage-panel');
+        const manageBtn = document.getElementById('template-manage-btn');
+        manageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            refreshManagePanel();
+            const isShow = managePanel.style.display === 'block';
+            managePanel.style.display = isShow ? 'none' : 'block';
+        });
+        document.addEventListener('click', (e) => {
+            if (!managePanel.contains(e.target) && e.target !== manageBtn) {
+                managePanel.style.display = 'none';
+            }
+        });
+
+        // ========== 加载权限模板 ==========
+        const confirmDialog = document.getElementById('confirm-dialog');
+        let pendingLoadTemplateId = null;
+        document.getElementById('template-load-btn').addEventListener('click', () => {
+            const select = document.getElementById('template-select');
+            const templateId = select.value;
+            if (!templateId) { alert('请先选择一个权限模板'); return; }
+            const template = templates.find(t => t.id === templateId);
+            if (!template) { alert('权限模板不存在'); return; }
+
+            if (selectedItems.length === 0) {
+                // 无选中项，直接加载
+                doLoadTemplate(template);
+            } else {
+                // 有选中项，弹替换确认
+                pendingLoadTemplateId = templateId;
+                document.getElementById('confirm-title').textContent = `确认加载权限模板「${template.name}」？`;
+                const uCount = selectedItems.filter(i => i.type === 'user').length;
+                const dCount = selectedItems.filter(i => i.type === 'dept').length;
+                document.getElementById('confirm-hint').textContent = `当前已选的 ${uCount} 人员、${dCount} 部门将被替换为权限模板内容`;
+                document.getElementById('confirm-old').innerHTML = selectedItems.map(i =>
+                    `<div class="diff-old ${i.type === 'dept' ? 'diff-dept' : ''}">${i.type === 'dept' ? '&#128193;' : '&#128100;'} ${i.name}</div>`
+                ).join('');
+                document.getElementById('confirm-new').innerHTML = template.items.map(i =>
+                    `<div class="diff-new ${i.type === 'dept' ? 'diff-dept' : ''}">${i.type === 'dept' ? '&#128193;' : '&#128100;'} ${i.name}</div>`
+                ).join('');
+                confirmDialog.classList.add('show');
+            }
+        });
+
+        function doLoadTemplate(template) {
+            // 取消所有现有勾选
+            const allDeptCbs = document.querySelectorAll('.dept-checkbox');
+            const allUserCbs = document.querySelectorAll('.user-checkbox');
+            allDeptCbs.forEach(cb => cb.checked = false);
+            allUserCbs.forEach(cb => cb.checked = false);
+            selectedItems = [];
+
+            // 根据权限模板 items 勾选
+            const items = template.items;
+            items.forEach(item => {
+                const checkbox = document.getElementById(item.id);
+                if (checkbox) {
+                    checkbox.checked = true;
+                    selectedItems.push({
+                        id: item.id,
+                        name: item.name,
+                        type: item.type,
+                        shareTime: DEFAULT_DATE
+                    });
+                }
+            });
+            renderSelectedList();
+        }
+
+        document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+            confirmDialog.classList.remove('show');
+            pendingLoadTemplateId = null;
+        });
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            confirmDialog.classList.remove('show');
+            if (pendingLoadTemplateId) {
+                const template = templates.find(t => t.id === pendingLoadTemplateId);
+                if (template) doLoadTemplate(template);
+                pendingLoadTemplateId = null;
+            }
+        });
+
+        // ========== 点击对话框遮罩关闭 ==========
+        saveDialog.addEventListener('click', (e) => {
+            if (e.target === saveDialog) saveDialog.classList.remove('show');
+        });
+        confirmDialog.addEventListener('click', (e) => {
+            if (e.target === confirmDialog) confirmDialog.classList.remove('show');
+            pendingLoadTemplateId = null;
+        });
+
+        // ========== 初始化权限模板数据 ==========
+        loadTemplates();
+        refreshTemplateSelect();
+
+        // ========== 关闭/确定按钮 ==========
+        const closeBtn = document.querySelector('.close-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const confirmBtn = document.getElementById('confirm-btn');
+        [closeBtn, cancelBtn].forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelector('.modal-mask').style.display = 'none';
+            });
+        });
+
+        confirmBtn.addEventListener('click', () => {
+            console.log('最终提交数据（仅日期）：', selectedItems);
+            alert('权限设置保存成功！');
+            document.querySelector('.modal-mask').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
